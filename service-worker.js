@@ -1,6 +1,7 @@
 // Shared song-matching core (title cleaning, candidate scoring, LRCLib request
 // building). importScripts runs synchronously and populates self.KarafiltSongMatch.
 importScripts("shared/song-match.js");
+importScripts("shared/transposer.js");
 // deriveVideoKey (globalThis.deriveVideoKey) — same per-song key the side panel
 // uses, so usage rows and rating rows agree on what a "song" is.
 importScripts("shared/video-key.js");
@@ -19,6 +20,7 @@ const PARTY_DEV_HOSTS = ["localhost", "127.0.0.1"];
 let offscreenReady = false;
 let currentMode = "stft";
 let currentMix = 1; // 0..1 fraction, mirrored to the offscreen worklet via SET_MIX
+let currentTranspose = 0;
 let capturedTabId = null;
 let capturedTabUrl = null;
 
@@ -37,21 +39,29 @@ function setCapturedTab(tabId, url) {
   }
 }
 
-// Mode/mix survive SW eviction the same way, so a restarted SW reports the
-// filter's real settings instead of the "stft"/100% defaults.
+// Filter settings survive SW eviction so a restarted SW can restore the
+// active processor configuration.
 function persistFilterPrefs() {
-  chrome.storage.session.set({ filterPrefs: { mode: currentMode, mix: currentMix } });
+  chrome.storage.session.set({
+    filterPrefs: { mode: currentMode, mix: currentMix, transpose: currentTranspose },
+  });
 }
 
 async function recoverCaptureState() {
   try {
-    const { capturedTab, filterPrefs } = await chrome.storage.session.get({
-      capturedTab: null,
-      filterPrefs: null,
-    });
+    const [sessionState, localPrefs] = await Promise.all([
+      chrome.storage.session.get({ capturedTab: null, filterPrefs: null }),
+      chrome.storage.local.get({ transpose: 0 }),
+    ]);
+    const { capturedTab, filterPrefs } = sessionState;
     if (filterPrefs) {
       if (typeof filterPrefs.mode === "string") currentMode = filterPrefs.mode;
       if (typeof filterPrefs.mix === "number") currentMix = filterPrefs.mix;
+    }
+    if (KarafiltTransposer.isValidSemitones(filterPrefs && filterPrefs.transpose)) {
+      currentTranspose = filterPrefs.transpose;
+    } else if (KarafiltTransposer.isValidSemitones(localPrefs.transpose)) {
+      currentTranspose = localPrefs.transpose;
     }
     if (!capturedTab || capturedTabId !== null) return;
     // Only trust the mirror while the offscreen document (the actual filter)
@@ -1039,6 +1049,16 @@ function setFilterMix(value) {
   persistFilterPrefs();
   chrome.runtime.sendMessage({ type: "SET_MIX", value });
 }
+function setFilterTranspose(value) {
+  if (!KarafiltTransposer.isValidSemitones(value)) {
+    console.warn("[SW] Ignoring invalid transpose setting:", value);
+    return;
+  }
+  currentTranspose = value;
+  chrome.storage.local.set({ transpose: value });
+  persistFilterPrefs();
+  chrome.runtime.sendMessage({ type: "SET_TRANSPOSE", value });
+}
 function setFilterMode(value) {
   currentMode = value;
   persistFilterPrefs();
@@ -1070,26 +1090,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   switch (message.type) {
     case "START_CAPTURE":
-      if (message.mode) { currentMode = message.mode; persistFilterPrefs(); }
-      dbg("[SW] START_CAPTURE mode:", currentMode, "tabId:", message.tabId);
-      handleStartCapture(message.tabId, message.streamId).then((result) => {
-        // Broadcast capture state so all surfaces reflect it.
+      (async () => {
+        await captureStateReady;
+        if (message.mode) { currentMode = message.mode; persistFilterPrefs(); }
+        if (message.transpose !== undefined) setFilterTranspose(message.transpose);
+        dbg("[SW] START_CAPTURE mode:", currentMode, "tabId:", message.tabId);
+        const result = await handleStartCapture(message.tabId, message.streamId);
         if (result && result.success) {
           chrome.runtime.sendMessage({ type: "CAPTURE_STATE", isActive: true }).catch(() => {});
         }
         sendResponse(result);
-      });
+      })();
       return true; // async response
 
     case "START_CAPTURE_DISPLAY_MEDIA":
-      if (message.mode) { currentMode = message.mode; persistFilterPrefs(); }
-      dbg("[SW] START_CAPTURE_DISPLAY_MEDIA mode:", currentMode, "tabId:", message.tabId);
-      handleStartCaptureViaDisplayMedia(message.tabId).then((result) => {
+      (async () => {
+        await captureStateReady;
+        if (message.mode) { currentMode = message.mode; persistFilterPrefs(); }
+        if (message.transpose !== undefined) setFilterTranspose(message.transpose);
+        dbg("[SW] START_CAPTURE_DISPLAY_MEDIA mode:", currentMode, "tabId:", message.tabId);
+        const result = await handleStartCaptureViaDisplayMedia(message.tabId);
         if (result && result.success) {
           chrome.runtime.sendMessage({ type: "CAPTURE_STATE", isActive: true }).catch(() => {});
         }
         sendResponse(result);
-      });
+      })();
       return true; // async response
 
     case "STOP_CAPTURE":
@@ -1106,6 +1131,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case "SET_MODE":
       setFilterMode(message.value);
+      break;
+
+    case "SET_TRANSPOSE":
+      captureStateReady.then(() => setFilterTranspose(message.value));
       break;
 
     case "SET_CURRENT_SONG": {
@@ -1849,6 +1878,7 @@ async function handleStartCaptureViaDisplayMedia(tabId) {
     chrome.runtime.sendMessage({
       type: "START_VIA_DISPLAY_MEDIA",
       mode: currentMode,
+      transpose: currentTranspose,
       tabId,
     });
     return { success: true };
@@ -1894,6 +1924,7 @@ async function handleStartCapture(tabId, providedStreamId) {
       type: "STREAM_READY",
       streamId: streamId,
       mode: currentMode,
+      transpose: currentTranspose,
       tabId,
     });
 

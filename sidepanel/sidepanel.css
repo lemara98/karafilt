@@ -812,6 +812,52 @@ body { width: 100% !important; }
   gap: 8px;
 }
 
+.transpose-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transpose-control .slider-track {
+  flex: 1;
+  min-width: 0;
+}
+
+.transpose-step-btn {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #d0d4e8;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.transpose-step-btn:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(192, 132, 252, 0.4);
+}
+
+.transpose-step-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.transpose-scale {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  color: #6b7294;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.transpose-scale span:nth-child(2) { text-align: center; }
+.transpose-scale span:last-child { text-align: right; }
+
 .account-chip {
   display: flex;
   align-items: center;
