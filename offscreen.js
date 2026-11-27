@@ -18,12 +18,12 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     case "STREAM_READY":
       dbg("[OFFSCREEN] STREAM_READY received, mode:", message.mode);
       capturedTabId = message.tabId != null ? message.tabId : null;
-      startCapture(message.streamId, message.mode || "stft");
+      startCapture(message.streamId, message.mode || "stft", message.transpose || 0);
       break;
     case "START_VIA_DISPLAY_MEDIA":
       dbg("[OFFSCREEN] START_VIA_DISPLAY_MEDIA received, mode:", message.mode);
       capturedTabId = message.tabId != null ? message.tabId : null;
-      startCaptureViaDisplayMedia(message.mode || "stft");
+      startCaptureViaDisplayMedia(message.mode || "stft", message.transpose || 0);
       break;
     case "STOP_CAPTURE":
       dbg("[OFFSCREEN] STOP_CAPTURE received");
@@ -37,14 +37,33 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     case "SET_MODE":
       switchMode(message.value);
       break;
+    case "SET_TRANSPOSE":
+      applyTranspose(message.value);
+      break;
   }
 });
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.transpose) {
+    applyTranspose(changes.transpose.newValue);
+  }
+});
+
+function applyTranspose(value) {
+  if (!Number.isInteger(value) || value < -4 || value > 4) {
+    console.warn("[OFFSCREEN] Ignoring invalid transpose setting:", value);
+    return;
+  }
+  if (workletNode) {
+    workletNode.port.postMessage({ type: "SET_TRANSPOSE", value });
+  }
+}
 
 // Set up the AudioContext + worklet from a MediaStream that's already been
 // acquired. Used by both the tabCapture path (Chrome-friendly, no picker) and
 // the getDisplayMedia path (cross-browser, shows the system picker). Caller is
 // responsible for cleanupAudio() before invoking.
-async function startCaptureFromMediaStream(stream, initialMode) {
+async function startCaptureFromMediaStream(stream, initialMode, initialTranspose) {
   mediaStream = stream;
 
   audioContext = new AudioContext();
@@ -75,6 +94,7 @@ async function startCaptureFromMediaStream(stream, initialMode) {
         // its async WASM init — the SET_MODE postMessage below can otherwise
         // race ahead of (or behind) init and leave Deep at depth 0.
         mode: initialMode,
+        transpose: initialTranspose,
       },
     }
   );
@@ -91,7 +111,7 @@ async function startCaptureFromMediaStream(stream, initialMode) {
   switchMode(initialMode);
 }
 
-async function startCapture(streamId, initialMode) {
+async function startCapture(streamId, initialMode, initialTranspose) {
   dbg(`[OFFSCREEN] startCapture called, mode=${initialMode}, streamId=${streamId}`);
   try {
     cleanupAudio();
@@ -103,7 +123,7 @@ async function startCapture(streamId, initialMode) {
         },
       },
     });
-    await startCaptureFromMediaStream(stream, initialMode);
+    await startCaptureFromMediaStream(stream, initialMode, initialTranspose);
   } catch (err) {
     console.error("[OFFSCREEN] failed to start capture", err);
   }
@@ -114,7 +134,7 @@ async function startCapture(streamId, initialMode) {
 // invoke the Web standard getDisplayMedia. Brave/Chrome/Edge all show a
 // "Choose what to share" picker; the user selects the tab and checks
 // "Share audio".
-async function startCaptureViaDisplayMedia(initialMode) {
+async function startCaptureViaDisplayMedia(initialMode, initialTranspose) {
   dbg(`[OFFSCREEN] startCaptureViaDisplayMedia called, mode=${initialMode}`);
   try {
     cleanupAudio();
@@ -136,7 +156,7 @@ async function startCaptureViaDisplayMedia(initialMode) {
       chrome.runtime.sendMessage({ type: "DISPLAY_MEDIA_FAILED" }).catch(() => {});
       return;
     }
-    await startCaptureFromMediaStream(stream, initialMode);
+    await startCaptureFromMediaStream(stream, initialMode, initialTranspose);
   } catch (err) {
     // Includes the user cancelling the picker — tell the SW so it rolls back
     // the capture state it set optimistically before showing the dialog.

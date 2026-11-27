@@ -33,7 +33,9 @@ user's machine — the website is used only for accounts.
    - **Spectral Deep (Strong)** — higher quality; also strips center backing vocals.
    - **Basic (Fast)** — lower quality, lowest cost.
 
-   All three are real-time and run on the audio thread. No server, no uploads.
+   All three are real-time and run on the audio thread. A tempo-preserving
+   pitch shifter can transpose audio by up to four semitones in either
+   direction. No server, no uploads.
 
 ## The two repos cooperate only to confirm sign-in
 
@@ -55,11 +57,11 @@ extension and the website. The only contract is the `/api/me` sign-in probe.
 ## Extension internals
 
 ```
-sidepanel/      — main UI (lyrics, mode, mix slider, sign-in gate).
+sidepanel/      — main UI (lyrics, mode, mix and transpose controls, sign-in gate).
                   The toolbar icon opens the side panel; it is the only UI.
 service-worker  — orchestrates capture lifecycle + lyrics lookups
 offscreen.js    — audio capture (Web Audio API), out of view
-worklet-processor.js — real-time WASM processing on the audio thread
+worklet-processor.js — real-time WASM vocal filtering plus tempo-preserving pitch shifting
 wasm/           — C source & compiled WebAssembly (STFT, center-cancel)
 ```
 

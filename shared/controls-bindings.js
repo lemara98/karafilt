@@ -16,6 +16,7 @@
   const DEFAULTS = {
     mode: "stft",
     mix: 100,
+    transpose: 0,
     // Account site is no longer user-editable; the service worker keeps its own
     // "https://karafilt.com" default when reading storage, so it isn't needed
     // here.
@@ -140,6 +141,9 @@
             type: "START_CAPTURE",
             tabId,
             mode: els.modeSelect ? els.modeSelect.value : DEFAULTS.mode,
+            transpose: els.transposeSlider
+              ? parseInt(els.transposeSlider.value, 10)
+              : DEFAULTS.transpose,
           });
 
           if (response && response.success) {
@@ -173,6 +177,38 @@
       });
     }
 
+    function renderTranspose(value) {
+      if (els.transposeSlider) els.transposeSlider.value = value;
+      if (els.transposeValue) els.transposeValue.textContent = formatTranspose(value);
+      if (els.transposeDownBtn) els.transposeDownBtn.disabled = value <= -4;
+      if (els.transposeUpBtn) els.transposeUpBtn.disabled = value >= 4;
+    }
+
+    function setTranspose(value) {
+      const transpose = Math.max(-4, Math.min(4, value));
+      renderTranspose(transpose);
+      chrome.storage.local.set({ transpose });
+      chrome.runtime.sendMessage({ type: "SET_TRANSPOSE", value: transpose });
+    }
+
+    if (has(els, "transposeSlider")) {
+      els.transposeSlider.addEventListener("input", () => {
+        setTranspose(parseInt(els.transposeSlider.value, 10));
+      });
+    }
+    if (has(els, "transposeDownBtn") && has(els, "transposeSlider")) {
+      els.transposeDownBtn.addEventListener("click", () => {
+        const value = parseInt(els.transposeSlider.value, 10);
+        setTranspose(value - 1);
+      });
+    }
+    if (has(els, "transposeUpBtn") && has(els, "transposeSlider")) {
+      els.transposeUpBtn.addEventListener("click", () => {
+        const value = parseInt(els.transposeSlider.value, 10);
+        setTranspose(value + 1);
+      });
+    }
+
     if (has(els, "settingsToggle") && has(els, "settingsPanel")) {
       els.settingsToggle.addEventListener("click", () => {
         const isOpen = els.settingsPanel.style.display !== "none";
@@ -187,6 +223,11 @@
       if (els.mixSlider) els.mixSlider.value = settings.mix;
       if (els.mixValue) els.mixValue.textContent = settings.mix + "%";
       if (els.modeHint) els.modeHint.textContent = MODE_HINTS[settings.mode] || "";
+      const transpose = window.KarafiltTransposer.isValidSemitones(settings.transpose)
+        ? settings.transpose
+        : DEFAULTS.transpose;
+      renderTranspose(transpose);
+      chrome.runtime.sendMessage({ type: "SET_TRANSPOSE", value: transpose });
 
       chrome.runtime.sendMessage({ type: "GET_STATE" }, (response) => {
         if (response && response.isActive) {
@@ -215,6 +256,12 @@
         els.mixSlider.value = changes.mix.newValue;
         if (els.mixValue) els.mixValue.textContent = changes.mix.newValue + "%";
       }
+      if (changes.transpose && els.transposeSlider && document.activeElement !== els.transposeSlider) {
+        const transpose = window.KarafiltTransposer.isValidSemitones(changes.transpose.newValue)
+          ? changes.transpose.newValue
+          : DEFAULTS.transpose;
+        renderTranspose(transpose);
+      }
     });
 
     // ── Capture-state + account broadcasts from the service worker ────────
@@ -231,4 +278,9 @@
 
     return { setActiveUI };
   };
+
+  function formatTranspose(value) {
+    if (value === 0) return "0 semitones";
+    return `${value > 0 ? "+" : ""}${value} ${Math.abs(value) === 1 ? "semitone" : "semitones"}`;
+  }
 })();

@@ -35,6 +35,8 @@ Karafilt captures audio from your active browser tab and removes the vocals in r
 | **Basic (Fast)** | Lower | Real-time |
 
 All three modes run entirely in your browser using WebAssembly — no server, no uploads.
+The side panel also lets you transpose a song by up to four semitones in either
+direction while keeping its playback speed unchanged.
 
 <p align="center">
   <img src="store-assets/screenshot-3-modes.png" alt="Karafilt processing mode dropdown" width="820">
@@ -73,9 +75,12 @@ Karafilt is free — just create an account at **[karafilt.com](https://karafilt
 3. Play a song in any tab (YouTube, Spotify, etc.)
 4. Choose a processing mode
 5. Adjust the **Vocal Removal** slider (0-100%)
-6. Click **Start Filtering**
+6. Optionally adjust **Transpose** (-4 to +4 semitones)
+7. Click **Start Filtering**
 
-Your settings (mode, slider position) are saved automatically and persist across sessions.
+Your settings (mode, slider positions) are saved automatically and persist across sessions.
+See [Transpose documentation](docs/TRANSPOSE.md) for details about the pitch
+control and its tests.
 
 ## Support Karafilt ❤️
 

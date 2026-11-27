@@ -1,3 +1,5 @@
+import "./shared/transposer.js";
+
 class VocalRemoveProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -7,6 +9,13 @@ class VocalRemoveProcessor extends AudioWorkletProcessor {
     // Seeded from processorOptions so init applies the right STFT depth even
     // before the first SET_MODE message arrives. "basic" | "stft" | "stft_deep".
     this.mode = (options.processorOptions && options.processorOptions.mode) || "stft";
+    const transpose = options.processorOptions && options.processorOptions.transpose;
+    this.pitchShifter = new globalThis.KarafiltTransposer.PitchShifter(
+      options.processorOptions.sampleRate || 48000
+    );
+    if (globalThis.KarafiltTransposer.isValidSemitones(transpose)) {
+      this.pitchShifter.setSemitones(transpose);
+    }
 
     this.port.onmessage = (event) => {
       const d = event.data;
@@ -24,6 +33,9 @@ class VocalRemoveProcessor extends AudioWorkletProcessor {
         if (this.ready && this.exports.stft_set_depth) {
           this.exports.stft_set_depth(d.value === "stft_deep" ? 1.0 : 0.0);
         }
+      }
+      if (d.type === "SET_TRANSPOSE") {
+        this.pitchShifter.setSemitones(d.value);
       }
     };
 
@@ -139,6 +151,13 @@ class VocalRemoveProcessor extends AudioWorkletProcessor {
       output[0].set(this.ccOutL);
       if (output.length > 1) output[1].set(this.ccOutR);
     }
+
+    this.pitchShifter.process(
+      output[0],
+      output.length > 1 ? output[1] : output[0],
+      output[0],
+      output.length > 1 ? output[1] : output[0]
+    );
 
     return true;
   }

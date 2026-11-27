@@ -208,6 +208,24 @@
         </div>
       </div>
 
+      <div class="section">
+        <div class="section-header settings-gap">
+          <label for="sp-transpose">Transpose</label>
+          <span class="mix-val" id="sp-transpose-value">0 semitones</span>
+        </div>
+        <div class="transpose-control">
+          <button type="button" class="transpose-step-btn" id="sp-transpose-down" aria-label="Decrease transpose by one semitone" title="Decrease by one semitone">-</button>
+          <div class="slider-track">
+            <input type="range" id="sp-transpose" min="-4" max="4" step="1" value="0" aria-label="Transpose song by semitones">
+          </div>
+          <button type="button" class="transpose-step-btn" id="sp-transpose-up" aria-label="Increase transpose by one semitone" title="Increase by one semitone">+</button>
+        </div>
+        <div class="transpose-scale" aria-hidden="true">
+          <span>-4</span><span>0</span><span>+4</span>
+        </div>
+        <span class="hint">Shift pitch without changing playback speed</span>
+      </div>
+
       <!-- Filter rating: did vocal removal work on this song? Tied to the
            current song + active mode; sidepanel.js shows it only when a
            song is playing and resets it when the song changes. -->
@@ -304,6 +322,7 @@
   </div>
 
   <script src="../shared/song-match.js"></script>
+  <script src="../shared/transposer.js"></script>
   <script src="../shared/line-tokens.js"></script>
   <script src="../shared/video-key.js"></script>
   <script src="../shared/playlists.js"></script>
