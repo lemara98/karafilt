@@ -5,6 +5,21 @@ All notable changes to Karafilt are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-09
+
+### Added
+- **Transpose: sing in your key.** A new Transpose control in the side panel
+  shifts the song up or down by up to 4 semitones without changing its speed:
+  lower a song that sits too high for your voice, or raise one that sits too
+  low. The setting is remembered between songs and sessions. Contributed by
+  krrllee.
+
+### Fixed
+- **Fewer repeated lyrics lookups.** Skipping through a playlist no longer
+  re-requests lyrics Karalyr has just said it doesn't have: identical
+  by-video requests now share one call, and confirmed misses are remembered
+  for 10 minutes (Refresh still forces a fresh lookup).
+
 ## [1.4.0] - 2026-09-01
 
 ### Added
